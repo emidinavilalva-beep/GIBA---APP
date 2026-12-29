@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10131b">
+<title>GIBA APP</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{color-scheme:dark;--bg:#10131b;--panel:#1a2030;--muted:#aab3c5;--accent:#22c55e}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#151b2a,#0d1017 60%);font:16px system-ui,Arial;color:#f5f7fb}
+header{padding:24px 18px 18px;border-bottom:1px solid #303849}
+.logo{font-weight:900;font-size:28px;letter-spacing:1px}.logo span{color:var(--accent)}
+header p{margin:5px 0 0;color:var(--muted);font-size:13px}
+main{max-width:850px;margin:auto;padding:18px}
+.card{background:var(--panel);border:1px solid #303849;border-radius:16px;padding:16px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 12px}
+input,button{font:inherit;border-radius:10px;padding:12px;width:100%}
+input{background:#0f1420;border:1px solid #3a455a;color:white;margin:6px 0 10px}
+button{border:0;background:var(--accent);color:#06200e;font-weight:800;cursor:pointer}
+button.secondary{background:#30394b;color:#fff;margin-top:8px}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+#status{font-size:13px;color:#cbd5e1;margin-top:8px}
+#channels{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
+.channel{background:#111725;border:1px solid #303849;border-radius:12px;padding:12px;text-align:left;color:#fff;cursor:pointer;min-height:60px}
+.channel small{display:block;color:var(--muted);margin-top:5px}
+video{width:100%;background:#05070b;border-radius:12px;max-height:420px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 18px 24px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">GIBA <span>APP</span></div>
+  <p>Filmes, séries e TV • Sua lista, suas escolhas</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Adicionar sua lista M3U</h2>
+    <label for="m3uUrl" class="note">Endereço URL da sua lista</label>
+    <input id="m3uUrl" type="url" placeholder="https://exemplo.com/minha-lista.m3u" autocomplete="off">
+    <button id="loadUrl">Carregar lista pelo endereço</button>
+    <button id="chooseFile" class="secondary">Selecionar arquivo M3U do celular</button>
+    <input id="fileInput" type="file" accept=".m3u,.m3u8,text/plain" hidden>
+    <div id="status" role="status">Adicione uma lista M3U autorizada para começar.</div>
+    <p class="note">A lista é carregada apenas nesta sessão de demonstração. Alguns servidores bloqueiam o acesso pelo navegador (CORS); nesse caso, tente importar o arquivo M3U. Use somente listas e transmissões que você tenha autorização para acessar.</p>
+  </section>
+  <section class="card">
+    <h2>Reprodutor</h2>
+    <video id="player" controls playsinline></video>
+    <p id="nowPlaying" class="note">Escolha um canal abaixo para tentar reproduzir.</p>
+  </section>
+  <section class="card">
+    <h2>Canais e conteúdos</h2>
+    <div id="channels" class="note">Sua lista aparecerá aqui.</div>
+  </section>
+</main>
+<footer>GIBA APP • Protótipo inicial</footer>
+<script>
+const $=id=>document.getElementById(id);
+let entries=[];
+function parseM3U(text){
+  const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/);
+  const result=[];let meta=null;
+  for(const raw of lines){
+    const line=raw.trim();if(!line)continue;
+    if(line.startsWith('#EXTINF')){
+      const comma=line.indexOf(',');
+      const attrs=comma>=0?line.slice(0,comma):line;
+      const name=comma>=0?line.slice(comma+1).trim():'Conteúdo';
+      const group=(attrs.match(/group-title="([^"]*)"/i)||[])[1]||'Geral';
+      const logo=(attrs.match(/tvg-logo="([^"]*)"/i)||[])[1]||'';
+      meta={name:name||'Conteúdo',group,logo};
+    }else if(!line.startsWith('#')&&meta){
+      result.push({...meta,url:line});meta=null;
+    }
+  }
+  return result;
+}
+function show(text){
+  entries=parseM3U(text);$('channels').innerHTML='';
+  if(!entries.length){$('channels').textContent='Nenhum conteúdo M3U reconhecido. Confira o arquivo ou endereço.';return;}
+  const frag=document.createDocumentFragment();
+  entries.forEach((item,i)=>{
+    const b=document.createElement('button');b.className='channel';b.type='button';
+    const title=document.createElement('strong');title.textContent=item.name;
+    const group=document.createElement('small');group.textContent=item.group;
+    b.append(title,group);b.addEventListener('click',()=>play(i));frag.append(b);
+  });
+  $('channels').append(frag);
+  $('status').textContent=`${entries.length} itens carregados.`;
+}
+function play(i){
+  const item=entries[i];$('player').src=item.url;$('player').load();
+  $('nowPlaying').textContent='Selecionado: '+item.name+' — '+item.group;
+  $('player').play().catch(()=>{$('nowPlaying').textContent='Selecionado: '+item.name+'. Se não iniciar, o formato pode não ser compatível com este navegador.';});
+}
+$('loadUrl').addEventListener('click',async()=>{
+  const url=$('m3uUrl').value.trim();if(!url){$('status').textContent='Digite o endereço da lista.';return;}
+  try{
+    $('status').textContent='Carregando lista...';
+    const response=await fetch(url);if(!response.ok)throw new Error('HTTP '+response.status);
+    show(await response.text());
+  }catch(e){$('status').textContent='Não foi possível buscar o endereço. O servidor pode bloquear acesso pelo navegador (CORS), ou o link pode estar incorreto. Tente importar o arquivo M3U.';}
+});
+$('chooseFile').addEventListener('click',()=>$('fileInput').click());
+$('fileInput').addEventListener('change',async e=>{
+  const file=e.target.files[0];if(!file)return;
+  show(await file.text());
+});
+</script>
+
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

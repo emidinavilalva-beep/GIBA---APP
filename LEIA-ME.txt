@@ -1,0 +1,18 @@
+GIBA APP — pacote PWA inicial
+
+O que vem aqui:
+- index.html: aplicativo web inicial
+- manifest.webmanifest: informações para instalação
+- sw.js: cache básico da interface
+- ícones 192 e 512
+
+Para instalar no Android:
+1. Publique estes arquivos em um site HTTPS (por exemplo, GitHub Pages).
+2. Abra o endereço publicado no Chrome do Android.
+3. Toque no menu ⋮ e escolha "Instalar app" ou "Adicionar à tela inicial".
+
+Observações:
+- Este pacote é um PWA, não um APK nativo.
+- A lista M3U é carregada nesta sessão; não há conta nem armazenamento seguro de listas ainda.
+- O carregamento por URL pode falhar se o servidor bloquear CORS.
+- Use apenas listas e transmissões que você tenha autorização para acessar.
