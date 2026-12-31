@@ -1,120 +1,372 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10131b">
-<title>GIBA APP</title>
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#8a060b">
+<title>GIBA APP - TV</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest"></script>
 <style>
-:root{color-scheme:dark;--bg:#10131b;--panel:#1a2030;--muted:#aab3c5;--accent:#22c55e}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#151b2a,#0d1017 60%);font:16px system-ui,Arial;color:#f5f7fb}
-header{padding:24px 18px 18px;border-bottom:1px solid #303849}
-.logo{font-weight:900;font-size:28px;letter-spacing:1px}.logo span{color:var(--accent)}
-header p{margin:5px 0 0;color:var(--muted);font-size:13px}
-main{max-width:850px;margin:auto;padding:18px}
-.card{background:var(--panel);border:1px solid #303849;border-radius:16px;padding:16px;margin-bottom:16px}
-h2{font-size:17px;margin:0 0 12px}
-input,button{font:inherit;border-radius:10px;padding:12px;width:100%}
-input{background:#0f1420;border:1px solid #3a455a;color:white;margin:6px 0 10px}
-button{border:0;background:var(--accent);color:#06200e;font-weight:800;cursor:pointer}
-button.secondary{background:#30394b;color:#fff;margin-top:8px}
-.note{font-size:12px;color:var(--muted);line-height:1.5}
-#status{font-size:13px;color:#cbd5e1;margin-top:8px}
-#channels{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
-.channel{background:#111725;border:1px solid #303849;border-radius:12px;padding:12px;text-align:left;color:#fff;cursor:pointer;min-height:60px}
-.channel small{display:block;color:var(--muted);margin-top:5px}
-video{width:100%;background:#05070b;border-radius:12px;max-height:420px}
-footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 18px 24px}
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+  body {
+    background: radial-gradient(circle at center, #d31119 0%, #8a060b 55%, #380103 100%);
+    color: #fff;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    background: rgba(0,0,0,0.28);
+    border-bottom: 1px solid rgba(255,255,255,0.18);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .logo {
+    font-weight: 900;
+    font-size: 14px;
+    background: rgba(255,255,255,0.18);
+    padding: 5px 9px;
+    border-radius: 6px;
+  }
+  nav { display: flex; gap: 14px; font-size: 12px; }
+  nav button {
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.78);
+    cursor: pointer;
+    padding: 5px 2px;
+    font-weight: 700;
+    font-size: 12px;
+  }
+  nav button.active { color: #fff; border-bottom: 2px solid #fff; }
+
+  .main { display: flex; min-height: calc(100vh - 52px); }
+
+  .sidebar {
+    width: 40%;
+    max-width: 250px;
+    min-width: 130px;
+    background: rgba(0,0,0,0.24);
+    border-right: 1px solid rgba(255,255,255,0.14);
+    padding: 8px;
+    overflow-y: auto;
+    max-height: calc(100vh - 52px);
+  }
+  .sidebar h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    opacity: 0.9;
+    margin: 4px 2px 8px;
+  }
+  .search-input {
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(0,0,0,0.38);
+    color: #fff;
+    font-size: 11px;
+    margin-bottom: 8px;
+  }
+  .channel-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 6px;
+    border-radius: 5px;
+    background: rgba(0,0,0,0.36);
+    margin-bottom: 5px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .channel-item:hover, .channel-item.selected { background: rgba(255,255,255,0.25); }
+  .channel-item .num { font-size: 10px; opacity: 0.8; min-width: 16px; }
+
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+  }
+  .player-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: rgba(0,0,0,0.32);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255,255,255,0.22);
+  }
+  video { width: 100%; height: 100%; background: #000; object-fit: contain; }
+  .watermark {
+    position: absolute;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.25);
+    pointer-events: none;
+  }
+  .watermark::after {
+    content: "";
+    border-style: solid;
+    border-width: 10px 0 10px 18px;
+    border-color: transparent transparent transparent rgba(255,255,255,0.75);
+    margin-left: 4px;
+  }
+
+  .status {
+    margin-top: 8px;
+    font-size: 11px;
+    opacity: 0.92;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .actions { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn {
+    background: rgba(0,0,0,0.42);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.32);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .btn-green { background: #00c853; border-color: #00c853; color: #000; }
+  .load-more {
+    width: 100%;
+    margin-top: 4px;
+    background: rgba(255,255,255,0.18);
+    border: none;
+    color: #fff;
+    padding: 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
+
 <header>
-  <div class="logo">GIBA <span>APP</span></div>
-  <p>Filmes, séries e TV • Sua lista, suas escolhas</p>
+  <div class="logo">GIBA APP</div>
+  <nav id="tabs">
+    <button class="active" onclick="mudarAba('TV', this)">TV</button>
+    <button onclick="mudarAba('DESTAQUES', this)">DESTAQUES</button>
+    <button onclick="mudarAba('FILMES', this)">FILMES</button>
+    <button onclick="mudarAba('SÉRIES', this)">SÉRIES</button>
+    <button onclick="mudarAba('KIDS', this)">KIDS</button>
+    <button onclick="mudarAba('ANIME', this)">ANIME</button>
+    <button onclick="mudarAba('EXPLORAR', this)">EXPLORAR</button>
+  </nav>
 </header>
-<main>
-  <section class="card">
-    <h2>Adicionar sua lista M3U</h2>
-    <label for="m3uUrl" class="note">Endereço URL da sua lista</label>
-    <input id="m3uUrl" type="url" placeholder="https://exemplo.com/minha-lista.m3u" autocomplete="off">
-    <button id="loadUrl">Carregar lista pelo endereço</button>
-    <button id="chooseFile" class="secondary">Selecionar arquivo M3U do celular</button>
-    <input id="fileInput" type="file" accept=".m3u,.m3u8,text/plain" hidden>
-    <div id="status" role="status">Adicione uma lista M3U autorizada para começar.</div>
-    <p class="note">A lista é carregada apenas nesta sessão de demonstração. Alguns servidores bloqueiam o acesso pelo navegador (CORS); nesse caso, tente importar o arquivo M3U. Use somente listas e transmissões que você tenha autorização para acessar.</p>
+
+<div class="main">
+  <aside class="sidebar">
+    <h3>Lista de Canais</h3>
+    <input id="busca" class="search-input" placeholder="Buscar canal..." oninput="renderLista()">
+    <div id="listaCanais"></div>
+  </aside>
+
+  <section class="content">
+    <div class="player-box">
+      <video id="video" controls playsinline></video>
+      <div id="watermark" class="watermark"></div>
+    </div>
+
+    <div class="status" id="status">
+      Carregue sua lista M3U abaixo ou selecione um canal na lista lateral.
+    </div>
+
+    <div class="actions">
+      <label class="btn btn-green">
+        Selecionar M3U
+        <input type="file" id="fileInput" accept=".m3u,.m3u8,.txt" hidden>
+      </label>
+      <button class="btn" onclick="abrirNoVLC()">Abrir no VLC</button>
+      <button class="btn" onclick="copiarLink()">Copiar Link</button>
+    </div>
+
+    <div class="actions">
+      <input id="urlInput" class="search-input" placeholder="Cole o link da lista M3U..." style="flex:1; margin-top:0;">
+      <button class="btn btn-green" onclick="carregarPorUrl()">Carregar URL</button>
+    </div>
   </section>
-  <section class="card">
-    <h2>Reprodutor</h2>
-    <video id="player" controls playsinline></video>
-    <p id="nowPlaying" class="note">Escolha um canal abaixo para tentar reproduzir.</p>
-  </section>
-  <section class="card">
-    <h2>Canais e conteúdos</h2>
-    <div id="channels" class="note">Sua lista aparecerá aqui.</div>
-  </section>
-</main>
-<footer>GIBA APP • Protótipo inicial</footer>
-<script>
-const $=id=>document.getElementById(id);
-let entries=[];
-function parseM3U(text){
-  const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/);
-  const result=[];let meta=null;
-  for(const raw of lines){
-    const line=raw.trim();if(!line)continue;
-    if(line.startsWith('#EXTINF')){
-      const comma=line.indexOf(',');
-      const attrs=comma>=0?line.slice(0,comma):line;
-      const name=comma>=0?line.slice(comma+1).trim():'Conteúdo';
-      const group=(attrs.match(/group-title="([^"]*)"/i)||[])[1]||'Geral';
-      const logo=(attrs.match(/tvg-logo="([^"]*)"/i)||[])[1]||'';
-      meta={name:name||'Conteúdo',group,logo};
-    }else if(!line.startsWith('#')&&meta){
-      result.push({...meta,url:line});meta=null;
-    }
-  }
-  return result;
-}
-function show(text){
-  entries=parseM3U(text);$('channels').innerHTML='';
-  if(!entries.length){$('channels').textContent='Nenhum conteúdo M3U reconhecido. Confira o arquivo ou endereço.';return;}
-  const frag=document.createDocumentFragment();
-  entries.forEach((item,i)=>{
-    const b=document.createElement('button');b.className='channel';b.type='button';
-    const title=document.createElement('strong');title.textContent=item.name;
-    const group=document.createElement('small');group.textContent=item.group;
-    b.append(title,group);b.addEventListener('click',()=>play(i));frag.append(b);
-  });
-  $('channels').append(frag);
-  $('status').textContent=`${entries.length} itens carregados.`;
-}
-function play(i){
-  const item=entries[i];$('player').src=item.url;$('player').load();
-  $('nowPlaying').textContent='Selecionado: '+item.name+' — '+item.group;
-  $('player').play().catch(()=>{$('nowPlaying').textContent='Selecionado: '+item.name+'. Se não iniciar, o formato pode não ser compatível com este navegador.';});
-}
-$('loadUrl').addEventListener('click',async()=>{
-  const url=$('m3uUrl').value.trim();if(!url){$('status').textContent='Digite o endereço da lista.';return;}
-  try{
-    $('status').textContent='Carregando lista...';
-    const response=await fetch(url);if(!response.ok)throw new Error('HTTP '+response.status);
-    show(await response.text());
-  }catch(e){$('status').textContent='Não foi possível buscar o endereço. O servidor pode bloquear acesso pelo navegador (CORS), ou o link pode estar incorreto. Tente importar o arquivo M3U.';}
-});
-$('chooseFile').addEventListener('click',()=>$('fileInput').click());
-$('fileInput').addEventListener('change',async e=>{
-  const file=e.target.files[0];if(!file)return;
-  show(await file.text());
-});
-</script>
+</div>
 
 <script>
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+let todosCanais = [];
+let categoriaAtual = 'TV';
+let urlAtual = '';
+let paginaAtual = 1;
+const ITENS_POR_PAGINA = 100;
+let playerHls = null;
+let playerTs = null;
+
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('status').innerText = 'Lendo arquivo M3U...';
+  const reader = new FileReader();
+  reader.onload = function(ev) { parseM3U(ev.target.result); };
+  reader.readAsText(file);
+});
+
+async function carregarPorUrl() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return alert('Cole o link da lista M3U.');
+  document.getElementById('status').innerText = 'Carregando lista pela URL...';
+  try {
+    const res = await fetch(url);
+    const texto = await res.text();
+    parseM3U(texto);
+  } catch (err) {
+    document.getElementById('status').innerText = 'Erro ao carregar URL (bloqueio CORS). Baixe o arquivo M3U e use "Selecionar M3U".';
+  }
+}
+
+function parseM3U(texto) {
+  const linhas = texto.split(/\r?\n/);
+  const canais = [];
+  let info = null;
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i].trim();
+    if (l.startsWith('#EXTINF')) {
+      const nomeMatch = l.match(/,(.*)$/);
+      const nome = nomeMatch ? nomeMatch[1].trim() : 'Canal';
+      const groupMatch = l.match(/group-title="([^"]*)"/i);
+      info = { nome, grupo: groupMatch ? groupMatch[1] : 'TV' };
+    } else if (l && !l.startsWith('#') && info) {
+      info.url = l;
+      canais.push(info);
+      info = null;
+    }
+  }
+  todosCanais = canais;
+  paginaAtual = 1;
+  document.getElementById('status').innerText = canais.length + ' itens carregados. Escolha um canal na lista.';
+  renderLista();
+}
+
+function mudarAba(cat, btn) {
+  categoriaAtual = cat;
+  paginaAtual = 1;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderLista();
+}
+
+function renderLista() {
+  const container = document.getElementById('listaCanais');
+  const termo = (document.getElementById('busca').value || '').toLowerCase();
+  let filtrados = todosCanais.filter(c => {
+    const g = (c.grupo + ' ' + c.nome).toUpperCase();
+    if (termo) return g.toLowerCase().includes(termo);
+    if (categoriaAtual === 'TV') return true;
+    if (categoriaAtual === 'KIDS') return g.includes('KIDS') || g.includes('INFANTIL') || g.includes('CARTOON') || g.includes('DISNEY');
+    return g.includes(categoriaAtual);
+  });
+
+  const totalPaginas = Math.ceil(filtrados.length / ITENS_POR_PAGINA);
+  if (paginaAtual > totalPaginas) paginaAtual = totalPaginas || 1;
+  const inicio = (paginaAtual - 1) * ITENS_POR_PAGINA;
+  const limite = filtrados.slice(inicio, inicio + ITENS_POR_PAGINA);
+
+  container.innerHTML = '';
+  if (limite.length === 0) {
+    container.innerHTML = '<div style="font-size:11px;opacity:0.8;padding:6px;">Nenhum canal encontrado.</div>';
+    return;
+  }
+
+  limite.forEach((c, idx) => {
+    const div = document.createElement('div');
+    div.className = 'channel-item';
+    div.innerHTML = `<span class="num">${inicio + idx + 1}</span> ${c.nome}`;
+    div.onclick = () => tocarCanal(c, div);
+    container.appendChild(div);
+  });
+
+  if (totalPaginas > 1) {
+    const btnMais = document.createElement('button');
+    btnMais.className = 'load-more';
+    btnMais.innerText = `Mostrar mais (${paginaAtual}/${totalPaginas})`;
+    btnMais.onclick = () => { paginaAtual++; renderLista(); };
+    container.appendChild(btnMais);
+  }
+}
+
+function limparPlayers() {
+  const video = document.getElementById('video');
+  if (playerHls) { playerHls.destroy(); playerHls = null; }
+  if (playerTs) { playerTs.destroy(); playerTs = null; }
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+}
+
+function tocarCanal(canal, el) {
+  document.querySelectorAll('.channel-item').forEach(i => i.classList.remove('selected'));
+  if (el) el.classList.add('selected');
+  urlAtual = canal.url;
+  const video = document.getElementById('video');
+  document.getElementById('watermark').style.display = 'none';
+  document.getElementById('status').innerText = 'Tentando abrir: ' + canal.nome;
+  limparPlayers();
+
+  if (canal.url.includes('.m3u8') && window.Hls && Hls.isSupported()) {
+    playerHls = new Hls({ enableWorker: true });
+    playerHls.loadSource(canal.url);
+    playerHls.attachMedia(video);
+    playerHls.on(Hls.Events.MANIFEST_PARSED, () => video.play());
+    playerHls.on(Hls.Events.ERROR, (e, data) => {
+      if (data.fatal) {
+        document.getElementById('status').innerText = 'Canal bloqueado ou incompatível no navegador (CORS/codec). Toque em "Abrir no VLC".';
+      }
+    });
+  } else if (canal.url.includes('.ts') && window.mpegts && mpegts.isSupported()) {
+    playerTs = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: canal.url });
+    playerTs.attachMediaElement(video);
+    playerTs.load();
+    playerTs.play().catch(() => {});
+    playerTs.on(mpegts.Events.ERROR, () => {
+      document.getElementById('status').innerText = 'Não abriu no navegador. Toque em "Abrir no VLC".';
+    });
+  } else {
+    video.src = canal.url;
+    video.play().catch(() => {
+      document.getElementById('status').innerText = 'Formato não suportado pelo navegador. Use "Abrir no VLC".';
+    });
+  }
+}
+
+function abrirNoVLC() {
+  if (!urlAtual) return alert('Selecione um canal primeiro.');
+  window.location.href = 'vlc://' + urlAtual;
+}
+
+function copiarLink() {
+  if (!urlAtual) return alert('Selecione um canal primeiro.');
+  navigator.clipboard.writeText(urlAtual).then(() => {
+    alert('Link do canal copiado!');
+  }).catch(() => {
+    alert('Não foi possível copiar. Link: ' + urlAtual);
+  });
 }
 </script>
+
 </body>
 </html>
